@@ -99,9 +99,12 @@ local function PartialCorner(parent, tl, tr, bl, br)
 end
 
 local function Tween(inst, time, props, style, dir)
+    local t = time or 0.2
+    -- Settings > Interface > Reduce motion (LucidUI is created later; nil-safe)
+    if LucidUI and LucidUI._reduceMotion then t = 0 end
     return TweenService:Create(
         inst,
-        TweenInfo.new(time or 0.2, style or Enum.EasingStyle.Quad, dir or Enum.EasingDirection.Out),
+        TweenInfo.new(t, style or Enum.EasingStyle.Quad, dir or Enum.EasingDirection.Out),
         props
     )
 end
@@ -254,6 +257,13 @@ local function ApplyGlass(frame, theme, opts)
 end
 
 local function GetResponsiveScale()
+    -- Device-aware scale (phone / tablet / desktop / console) from
+    -- 00c_device.lua; the formula below is the desktop fallback.
+    if Compat and Compat.Device then
+        local ok, sc = pcall(Compat.Device.RecommendedScale)
+        if ok and type(sc) == "number" and sc > 0 then return sc end
+    end
+
     local cam = Camera or workspace.CurrentCamera
     if not cam then return 1 end
     local vp = cam.ViewportSize
@@ -274,12 +284,33 @@ local function ClampPosition(frame, opts)
     local pos  = frame.AbsolutePosition
     local size = frame.AbsoluteSize
 
-    local nx = math.clamp(pos.X, 0, math.max(vp.X - size.X, 0))
-    local ny = math.clamp(pos.Y, 0, math.max(vp.Y - size.Y, 0))
+    -- Keep windows inside the SAFE area: below Roblox's top bar and
+    -- clear of notches / rounded corners (see 00c_device.lua).
+    local ins = (Compat and Compat.Device and Compat.Device.Insets)
+        or { left = 0, top = 0, right = 0, bottom = 0 }
+    local topbar = 0
+    pcall(function() topbar = game:GetService("GuiService").TopbarInset.Height end)
+    local minX = ins.left
+    local minY = math.max(ins.top, topbar)
+    local maxX = math.max(vp.X - ins.right - size.X, minX)
+    local maxY = math.max(vp.Y - ins.bottom - size.Y, minY)
+
+    local nx = math.clamp(pos.X, minX, maxX)
+    local ny = math.clamp(pos.Y, minY, maxY)
+
+    -- [FIX] Position offsets live in UIScale space, AbsolutePosition is in
+    -- real pixels. Without dividing by the scale the window drifted off
+    -- screen / snapped wrong on phones (scale 0.75).
+    local scale = 1
+    do
+        local gui = frame:FindFirstAncestorOfClass("ScreenGui")
+        local us = gui and gui:FindFirstChildOfClass("UIScale")
+        if us and us.Scale > 0 then scale = us.Scale end
+    end
 
     local cur = frame.Position
-    local dx = nx - pos.X
-    local dy = ny - pos.Y
+    local dx = (nx - pos.X) / scale
+    local dy = (ny - pos.Y) / scale
 
     -- In bounds, or instant requested → snap like before
     if opts.instant or (math.abs(dx) < 0.5 and math.abs(dy) < 0.5) then

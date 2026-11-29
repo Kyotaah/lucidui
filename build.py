@@ -41,7 +41,7 @@ ROOT     = Path(__file__).resolve().parent
 SRC_DIR  = ROOT / "src"
 DIST_DIR = ROOT / "dist"
 OUTPUT   = DIST_DIR / "lucidui.lua"
-VERSION  = "0.10.0"          # ← PATCH: matches 02_themes.lua's _version
+VERSION  = "0.12.0"          # ← PATCH: matches 02_themes.lua's _version
 
 # ------------------------------------------------------------------
 # Modules that get wrapped in `do ... end`.

@@ -535,6 +535,7 @@ function GC.BuildSettingsSection(window)
         Position = UDim2.new(1, -24, 0, 0),
         Size = UDim2.fromOffset(20, 40), Parent = headerBtn,
     })
+    LucidUI._ChevronArrow(arrowLbl)
 
     local slotList = Create("Frame", {
         Size = UDim2.new(1, -20, 0, 0),
@@ -568,7 +569,7 @@ function GC.BuildSettingsSection(window)
                 slotLbl.Text = nm
                 expanded = false
                 Tween(slotList, 0.22, { Size = UDim2.new(1, -20, 0, 0) }):Play()
-                Tween(slotRow, 0.22, { Size = UDim2.new(1, 0, 0, 40) }):Play()
+                Tween(slotRow, 0.22, { Size = UDim2.new(1, 0, 0, LucidUI._RH(slotRow, 40)) }):Play()
                 Tween(arrowLbl, 0.2, { Rotation = 0 }):Play()
             end)
             table.insert(slotButtons, opt)
@@ -580,7 +581,9 @@ function GC.BuildSettingsSection(window)
         if expanded then rebuildSlots() end
         local h = expanded and (#slotButtons * 36 + 8) or 0
         Tween(slotList, 0.22, { Size = UDim2.new(1, -20, 0, h) }):Play()
-        Tween(slotRow, 0.22, { Size = UDim2.new(1, 0, 0, expanded and (40 + h + 8) or 40) }):Play()
+        local rh = LucidUI._RH(slotRow, 40)
+        slotList.Position = UDim2.fromOffset(slotList.Position.X.Offset, rh)
+        Tween(slotRow, 0.22, { Size = UDim2.new(1, 0, 0, expanded and (rh + h + 8) or rh) }):Play()
         Tween(arrowLbl, 0.2, { Rotation = expanded and 180 or 0 }):Play()
     end)
 

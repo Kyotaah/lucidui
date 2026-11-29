@@ -109,20 +109,44 @@ end
 -- ============================================================
 local function BindTap(guiObject, callback, options)
     options = options or {}
-    local moveThreshold = options.MoveThreshold or 12
+    local moveThreshold = options.MoveThreshold or 14
     local maxDuration   = options.MaxDuration   or 1.0
     local onDown        = options.OnDown
     local onCancel      = options.OnCancel
     local withSound     = options.Sound  ~= false
     local withScale     = options.Scale  == true
+    local useFallback   = options.Fallback ~= false
 
     if withScale then
         AttachPressScale(guiObject, options.ScaleAmount)
     end
 
+    -- [FIX] One physical tap must produce exactly ONE callback.
+    --   * Touch + emulated mouse (Studio emulator, touch laptops, some
+    --     executors) can deliver two InputBegan events per tap. A
+    --     toggling callback (dropdown!) then opened and immediately
+    --     closed itself, which looked like "dropdowns won't open".
+    --   * Callback errors used to vanish inside pcall; they are now
+    --     reported with warn() so a broken callback is visible.
+    local lastFire, suppressUntil, downAt = 0, 0, 0
+
+    local function fire(input)
+        local now = tick()
+        if now - lastFire < 0.2 then return end
+        lastFire = now
+        if withSound then pcall(PlayUISound, "click") end
+        local ok, err = xpcall(callback, function(e)
+            return tostring(e) .. "\n" .. debug.traceback()
+        end, input)
+        if not ok then
+            warn("[LucidUI] tap callback error: " .. tostring(err))
+        end
+    end
+
     guiObject.InputBegan:Connect(function(input)
-        if input.UserInputType ~= Enum.UserInputType.MouseButton1
-        and input.UserInputType ~= Enum.UserInputType.Touch then
+        local itype = input.UserInputType
+        if itype ~= Enum.UserInputType.MouseButton1
+        and itype ~= Enum.UserInputType.Touch then
             return
         end
 
@@ -130,18 +154,35 @@ local function BindTap(guiObject, callback, options)
         local startTime = tick()
         local moved     = false
         local finished  = false
+        downAt = startTime
 
         if onDown then
             pcall(onDown, input)
         end
 
-        local changeConn, endConn, destroyConn
+        local changeConn, endConn, localEndConn, destroyConn
 
         local function cleanup()
-            if changeConn then pcall(function() changeConn:Disconnect() end) end
-            if endConn    then pcall(function() endConn:Disconnect()    end) end
-            if destroyConn then pcall(function() destroyConn:Disconnect() end) end
-            changeConn, endConn, destroyConn = nil, nil, nil
+            for _, c in ipairs({ changeConn, endConn, localEndConn, destroyConn }) do
+                if c then pcall(function() c:Disconnect() end) end
+            end
+            changeConn, endConn, localEndConn, destroyConn = nil, nil, nil, nil
+        end
+
+        local function finish()
+            if finished then return end
+            finished = true
+            cleanup()
+
+            local duration = tick() - startTime
+            local isTap = (not moved) and duration <= maxDuration
+
+            if isTap then
+                fire(input)
+            else
+                suppressUntil = tick() + 0.25
+                if onCancel then pcall(onCancel, input) end
+            end
         end
 
         changeConn = UserInputService.InputChanged:Connect(function(changed)
@@ -151,21 +192,16 @@ local function BindTap(guiObject, callback, options)
             end
         end)
 
+        -- Global end event (identity match) ...
         endConn = UserInputService.InputEnded:Connect(function(ended)
-            if ended ~= input then return end
-            if finished then return end
-            finished = true
+            if ended == input then finish() end
+        end)
 
-            cleanup()
-
-            local duration = tick() - startTime
-            local isTap = (not moved) and duration <= maxDuration
-
-            if isTap then
-                if withSound then pcall(PlayUISound, "click") end
-                pcall(callback, input)
-            elseif onCancel then
-                pcall(onCancel, input)
+        -- ... and the object's own end event, which does not depend on
+        -- InputObject identity surviving the round trip on every device.
+        localEndConn = guiObject.InputEnded:Connect(function(ended)
+            if ended == input or ended.UserInputType == itype then
+                finish()
             end
         end)
 
@@ -174,6 +210,18 @@ local function BindTap(guiObject, callback, options)
             cleanup()
         end)
     end)
+
+    -- Safety net for real buttons: Activated fires for tap / click on
+    -- every platform. The debounce above makes it harmless when the
+    -- input path already handled the tap.
+    if useFallback and guiObject:IsA("GuiButton") then
+        guiObject.Activated:Connect(function(input)
+            local now = tick()
+            if now < suppressUntil then return end
+            if downAt > 0 and (now - downAt) > maxDuration then return end
+            fire(input)
+        end)
+    end
 end
 
 -- ============================================================

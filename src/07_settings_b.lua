@@ -708,6 +708,7 @@ function LucidUI.Window:_buildConfigSettings()
         TextColor3 = self.Theme.TextMuted, BackgroundTransparency = 1,
         Position = UDim2.new(1, -24, 0, 0), Size = UDim2.fromOffset(20, 40), Parent = headerBtn,
     })
+    LucidUI._ChevronArrow(arrowLbl)
 
     local list = Create("Frame", {
         Size = UDim2.new(1, -20, 0, 0), Position = UDim2.fromOffset(10, 40),
@@ -740,7 +741,7 @@ function LucidUI.Window:_buildConfigSettings()
                 slotLabel.Text = configName
                 expanded = false
                 Tween(list, 0.22, { Size = UDim2.new(1, -20, 0, 0) }):Play()
-                Tween(row, 0.22, { Size = UDim2.new(1, 0, 0, 40) }):Play()
+                Tween(row, 0.22, { Size = UDim2.new(1, 0, 0, LucidUI._RH(row, 40)) }):Play()
                 Tween(arrowLbl, 0.2, { Rotation = 0 }):Play()
                 self:LoadConfig(configName)
             end)
@@ -752,8 +753,10 @@ function LucidUI.Window:_buildConfigSettings()
         expanded = not expanded
         local h = 0
         if expanded then rebuildSlots(); h = #slotButtons * 36 + 8 end
+        local rh = LucidUI._RH(row, 40)
+        list.Position = UDim2.fromOffset(list.Position.X.Offset, rh)
         Tween(list, 0.22, { Size = UDim2.new(1, -20, 0, expanded and h or 0) }, Enum.EasingStyle.Quart):Play()
-        Tween(row, 0.22, { Size = UDim2.new(1, 0, 0, expanded and (40 + h + 8) or 40) }, Enum.EasingStyle.Quart):Play()
+        Tween(row, 0.22, { Size = UDim2.new(1, 0, 0, expanded and (rh + h + 8) or rh) }, Enum.EasingStyle.Quart):Play()
         Tween(arrowLbl, 0.2, { Rotation = expanded and 180 or 0 }):Play()
     end)
 

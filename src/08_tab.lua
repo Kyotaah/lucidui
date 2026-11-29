@@ -264,6 +264,7 @@ function LucidUI.Tab:CreateSection(nameOrConfig)
             ZIndex = 2,
             Parent = headerBtn,
         })
+        LucidUI._ChevronArrow(arrowTxt)
 
         local header = Create("TextLabel", {
             Text = section.Name:upper(),

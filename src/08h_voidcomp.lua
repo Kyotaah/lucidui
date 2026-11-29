@@ -735,6 +735,7 @@ function LucidUI.Section:CreateFilteredCardGrid(config)
         ZIndex = 4,
         Parent = dropRow,
     })
+    LucidUI._ChevronArrow(arrow)
 
     -- Dropdown list (parented to Main so it renders over the grid)
     local win = getWin(self)
@@ -771,14 +772,18 @@ function LucidUI.Section:CreateFilteredCardGrid(config)
     local expanded = false
     local function positionDropdown()
         if not win or not win.Main then return end
+        -- [FIX] Absolute* values are real pixels, but offsets inside the
+        -- window live in UIScale space: divide by the scale or the
+        -- list lands in the wrong place / wrong width on phones.
+        local sc = (win.UIScale and win.UIScale.Scale > 0) and win.UIScale.Scale or 1
         local sfPos  = win.Main.AbsolutePosition
         local pos    = dropRow.AbsolutePosition
         local size   = dropRow.AbsoluteSize
-        dropList.Size = UDim2.new(0, size.X, 0, dropH)
+        dropList.Size = UDim2.new(0, size.X / sc, 0, dropH)
         dropList.Position = UDim2.new(0,
-            pos.X - sfPos.X,
+            (pos.X - sfPos.X) / sc,
             0,
-            pos.Y - sfPos.Y + size.Y + 2
+            (pos.Y - sfPos.Y + size.Y) / sc + 2
         )
     end
 
@@ -787,6 +792,12 @@ function LucidUI.Section:CreateFilteredCardGrid(config)
         dropList.Visible = false
         arrow.Rotation = 0
     end
+
+    -- [FIX] Forward declaration. The option buttons below call
+    -- rebuildGrid() but it used to be declared further down, so the
+    -- closure captured a nil GLOBAL and picking a group silently did
+    -- nothing (the error was swallowed by BindTap's pcall).
+    local rebuildGrid
 
     for i, label in ipairs(groupLabels) do
         local opt = Create("TextButton", {
@@ -832,7 +843,7 @@ function LucidUI.Section:CreateFilteredCardGrid(config)
     })
 
     -- The actual grid is rebuilt each group switch
-    local function rebuildGrid(groupLabel)
+    rebuildGrid = function(groupLabel)
         for _, c in ipairs(gridContainer:GetChildren()) do c:Destroy() end
 
         local grp = groupIndex[groupLabel]

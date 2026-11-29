@@ -227,6 +227,7 @@ function LucidUI:CreateWindow(config)
         ZIndex = 4,
         Parent = starBtn,
     })
+    LucidUI._IconText(starGlyph, "star", 18)
 
     if LucidUI._AttachTooltip then
         LucidUI._AttachTooltip(starBtn, "Favorites — quick access toggles", { Position = "bottom" })

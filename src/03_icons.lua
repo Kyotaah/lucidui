@@ -42,6 +42,12 @@ local function AttachSetColor(parts, strokes)
     for i, p in ipairs(parts) do
         api[i] = p
     end
+    -- [FIX] Strokes were missing from the indexed array, so theme /
+    -- tab-selection recolors (RecolorIconParts) left outline icons
+    -- (warning, info, eye, help...) stuck on their old colour.
+    for _, s in ipairs(strokes) do
+        table.insert(api, s)
+    end
     api.__parts   = parts
     api.__strokes = strokes
 
