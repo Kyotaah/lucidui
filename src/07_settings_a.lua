@@ -754,6 +754,7 @@ function LucidUI.Window:_buildThemeSettings()
         TextColor3 = self.Theme.TextMuted, BackgroundTransparency = 1,
         Position = UDim2.new(1, -24, 0, 0), Size = UDim2.fromOffset(20, 44), Parent = headerBtn,
     })
+    LucidUI._ChevronArrow(arrowLbl)
 
     local list = Create("Frame", {
         Size = UDim2.new(1, -20, 0, 0), Position = UDim2.fromOffset(10, 44),
@@ -818,7 +819,7 @@ function LucidUI.Window:_buildThemeSettings()
                 valueLbl.Text = themeName
                 expanded = false
                 Tween(list, 0.22, { Size = UDim2.new(1, -20, 0, 0) }):Play()
-                Tween(row, 0.22, { Size = UDim2.new(1, 0, 0, 44) }):Play()
+                Tween(row, 0.22, { Size = UDim2.new(1, 0, 0, LucidUI._RH(row, 44)) }):Play()
                 Tween(arrowLbl, 0.2, { Rotation = 0 }):Play()
                 if themeName == "Custom" then
                     self:ApplyCustomTheme()
@@ -838,8 +839,10 @@ function LucidUI.Window:_buildThemeSettings()
         expanded = not expanded
         if expanded then buildOptions() end
         local h = #optionBtns * 36 + 8
+        local rh = LucidUI._RH(row, 44)
+        list.Position = UDim2.fromOffset(list.Position.X.Offset, rh)
         Tween(list, 0.22, { Size = UDim2.new(1, -20, 0, expanded and h or 0) }, Enum.EasingStyle.Quart):Play()
-        Tween(row, 0.22, { Size = UDim2.new(1, 0, 0, expanded and (44 + h + 8) or 44) }, Enum.EasingStyle.Quart):Play()
+        Tween(row, 0.22, { Size = UDim2.new(1, 0, 0, expanded and (rh + h + 8) or rh) }, Enum.EasingStyle.Quart):Play()
         Tween(arrowLbl, 0.2, { Rotation = expanded and 180 or 0 }):Play()
     end)
 
@@ -1062,6 +1065,7 @@ function LucidUI.Window:_buildSavedThemesSettings()
         Position = UDim2.new(1, -24, 0, 0), Size = UDim2.fromOffset(20, 40),
         Parent = savedHeader,
     })
+    LucidUI._ChevronArrow(savedArrow)
 
     local savedList = Create("Frame", {
         Size = UDim2.new(1, -20, 0, 0), Position = UDim2.fromOffset(10, 40),
@@ -1085,7 +1089,9 @@ function LucidUI.Window:_buildSavedThemesSettings()
 
         if savedExpanded then
             Tween(savedList, 0.22, { Size = UDim2.new(1, -20, 0, h) }, Enum.EasingStyle.Quart):Play()
-            Tween(savedRow, 0.22, { Size = UDim2.new(1, 0, 0, 40 + h + 8) }, Enum.EasingStyle.Quart):Play()
+            local rh = LucidUI._RH(savedRow, 40)
+            savedList.Position = UDim2.fromOffset(savedList.Position.X.Offset, rh)
+            Tween(savedRow, 0.22, { Size = UDim2.new(1, 0, 0, rh + h + 8) }, Enum.EasingStyle.Quart):Play()
         end
     end
 
@@ -1148,7 +1154,7 @@ function LucidUI.Window:_buildSavedThemesSettings()
             BindTap(nameBtn, function()
                 savedExpanded = false
                 Tween(savedList, 0.22, { Size = UDim2.new(1, -20, 0, 0) }):Play()
-                Tween(savedRow, 0.22, { Size = UDim2.new(1, 0, 0, 40) }):Play()
+                Tween(savedRow, 0.22, { Size = UDim2.new(1, 0, 0, LucidUI._RH(savedRow, 40)) }):Play()
                 Tween(savedArrow, 0.2, { Rotation = 0 }):Play()
                 self:LoadCustomTheme(themeName)
                 if self._refreshSwatches then pcall(self._refreshSwatches) end

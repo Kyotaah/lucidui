@@ -35,7 +35,7 @@ That's basically the whole API surface for a simple hub. Everything else is vari
 
 **Window.** Draggable, resizable, minimizable. The orange dot shrinks it to a compact bar sized to fit your hub's name. The red dot drops it into a floating pill that you can drag anywhere and tap to restore.
 
-**Settings panel.** Opens from the gear icon. Has sections for Theme, Custom Theme, Saved Themes, Background Image, Keybinds, Configs, and About. Built once and cached.
+**Settings panel.** Opens from the gear icon. Has sections for Interface, UI Density, AI Assistant, Theme, Custom Theme, Saved Themes, Background Image, Keybinds, Configs, and About. Built once and cached.
 
 **Themes.** 17 presets. Dark, Light, Nebula, Midnight, Dracula, Tokyo Night, Forest, Catppuccin Mocha, Catppuccin Latte, Nord, Gruvbox, Rosé Pine, One Dark, Synthwave '84, Solarized Dark, Ayu Mirage, Kanagawa. Switch with `Window:SetTheme("Nebula")` or from the dropdown.
 
@@ -50,6 +50,16 @@ That's basically the whole API surface for a simple hub. Everything else is vari
 **Config slots.** Set `Flag = "something"` on any element and its value saves to disk and comes back on the next session.
 
 **Mobile.** All the tap handling distinguishes taps from drags. Scrolling a button list won't fire buttons. Long-press isn't used for anything.
+
+**Devices.** One device profile (`LucidUI.Device`) picks the UI scale for phones (portrait and landscape), tablets, desktops and TVs, keeps the window inside the notch / top bar safe area, and re-fits on rotation. Override it any time from Settings > Interface or `LucidUI:SetUIScale(1.2)` (`nil` = auto).
+
+**Density.** Settings > UI Density: Compact, Normal or Roomy. Rows, gaps and text rescale together, and the choice is remembered.
+
+**AI assistant.** `Window:CreateAITab()` (or `CreateWindow({ AI = true })`) adds a chat tab that is free by default, queues messages under the free rate limit, and has instant offline slash-commands (`/help`, `/density`, `/theme`, `/scale`, `/device`, ...). Point it at any OpenAI-compatible endpoint with your own key under Settings > AI Assistant for fast replies.
+
+**Premium icons.** Every icon is drawn from Frames (no fonts or images, so nothing turns into a tofu box on a phone). `LucidUI.BuildIcon(name, parent, size, color)` builds one anywhere.
+
+**Test hub.** `examples/test_hub.lua` builds every element and setting and runs a PASS / FAIL self-test, including a check that dropdowns actually open.
 
 ---
 
@@ -78,14 +88,14 @@ Every element takes the same shape:
 Section:CreateToggle({
     Name = "Auto Farm",
     Flag = "autofarm",       -- omit for no persistence
-    Default = false,
+    CurrentValue = false,
     Callback = function(state)
         print(state)
     end,
 })
 ```
 
-Slider uses `Min` / `Max` / `Default` / `Increment`. Dropdown uses `Options` (table) and `Default`. Keybind uses `Default = Enum.KeyCode.X`. Input uses `Placeholder` and `Default`.
+Initial values use `CurrentValue` (toggle, checkbox, slider, input, progress bar), `CurrentOption` (dropdown), `CurrentKeybind` (keybind) or `Default` (radio, colour picker). Slider takes `Range = { min, max }` and `Increment`. Dropdown takes `Options` (table). Input takes `Placeholder`.
 
 Every element returns an object with `:Set(value)` and `:Get()` so you can control it programmatically after creation.
 
@@ -117,6 +127,8 @@ Tabs take an `Icon` name. Every icon is drawn out of Frames, no images or fonts.
 dot  bars  diamond  cross  plus  check  shield  gavel
 star  coins  person  eye  lock  unlock  play  pause
 stop  bell  home  settings  sword  target  flame  crown  zap
+sparkles  bot  send  copy  trash  refresh  search  download
+sliders  code  chevron  warning  info  minus
 ```
 
 Unknown names fall back to `dot`.
@@ -142,6 +154,17 @@ The `src/` files, in order:
 07_settings_b.lua     background, keybinds, configs, accent detection
 08_tab.lua            tabs and sections
 09_elements.lua       buttons, toggles, sliders, dropdowns, inputs
+```
+
+Later modules (all optional, each wrapped in `do ... end`):
+
+```
+00c_device.lua        device profile + recommended UI scale
+03b_icons_premium.lua premium icon set and gear
+07d_settingskit.lua   touch-friendly Settings row builders (LucidUI._SK)
+08o_ai.lua            AI chat tab, providers, slash-commands
+10d1_density.lua      Compact / Normal / Roomy engine
+10d2_prefs.lua        UI scale, reduce motion, reset, debug info
 ```
 
 If you're adding an element, put it in `09_elements.lua` and keep it consistent with what's already there. Sections use `self:_nextOrder()` for layout order and `self:_track(frame)` to attach. Theme updates go through `win:_registerTheme(fn)`. No external dependencies — everything has to work with just the standard Roblox APIs.

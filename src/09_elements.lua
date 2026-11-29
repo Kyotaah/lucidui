@@ -63,13 +63,15 @@ function LucidUI.Section:CreateButton(config)
     btn.InputBegan:Connect(function(input)
         if input.UserInputType == Enum.UserInputType.MouseButton1
             or input.UserInputType == Enum.UserInputType.Touch then
-            Tween(btn, 0.08, { Size = UDim2.new(1, 0, 0, 36) }):Play()
+            -- [FIX] density-aware (was hard-coded 36/38, so Compact rows
+            -- grew taller the moment you pressed or hovered them)
+            Tween(btn, 0.08, { Size = UDim2.new(1, 0, 0, LucidUI._RH(btn, 38) - 2) }):Play()
         end
     end)
     btn.InputEnded:Connect(function(input)
         if input.UserInputType == Enum.UserInputType.MouseButton1
             or input.UserInputType == Enum.UserInputType.Touch then
-            Tween(btn, 0.15, { Size = UDim2.new(1, 0, 0, 38) }):Play()
+            Tween(btn, 0.15, { Size = UDim2.new(1, 0, 0, LucidUI._RH(btn, 38)) }):Play()
         end
     end)
 
@@ -85,7 +87,7 @@ function LucidUI.Section:CreateButton(config)
         Tween(btn, 0.15, {
             BackgroundColor3 = t.Surface,
             BackgroundTransparency = t.SurfaceTrans,
-            Size = UDim2.new(1, 0, 0, 38),
+            Size = UDim2.new(1, 0, 0, LucidUI._RH(btn, 38)),
         }):Play()
     end)
 
@@ -851,6 +853,9 @@ function LucidUI.Section:CreateDropdown(config)
     Corner(10, row)
     local rowStroke = Stroke(theme.Border, 1, theme.BorderTrans + 0.05, row)
 
+    -- [FIX] Density-aware collapsed height (read live, never cached).
+    local function RH() return LucidUI._RH(row, ROW_H) end
+
     local headerBtn = Create("TextButton", {
         Text = "", BackgroundTransparency = 1,
         Size = UDim2.new(1, 0, 0, ROW_H), ZIndex = 3, Parent = row,
@@ -880,6 +885,7 @@ function LucidUI.Section:CreateDropdown(config)
         Position = UDim2.new(1, -24, 0, 0), Size = UDim2.fromOffset(20, ROW_H),
         ZIndex = 4, Parent = headerBtn,
     })
+    LucidUI._ChevronArrow(arrowLbl)
 
     local searchBox
     if withSearch then
@@ -902,6 +908,7 @@ function LucidUI.Section:CreateDropdown(config)
         Create("UIPadding", {
             PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8), Parent = searchBox,
         })
+        searchBox:SetAttribute("_lucidSkip", true)
     end
 
     -- [FIX] CanvasGroup instead of Frame for smooth reveal
@@ -912,6 +919,7 @@ function LucidUI.Section:CreateDropdown(config)
         GroupTransparency = 1,
         ZIndex = 3, Parent = row,
     })
+    list:SetAttribute("_lucidSkip", true)
     Create("UIListLayout", {
         Padding = UDim.new(0, OPT_P), SortOrder = Enum.SortOrder.LayoutOrder, Parent = list,
     })
@@ -953,7 +961,7 @@ function LucidUI.Section:CreateDropdown(config)
                     valueLabel.Text = tostring(optVal)
                     expanded = false
                     Tween(list, 0.22, { Size = UDim2.new(1, -20, 0, 0), GroupTransparency = 1 }):Play()
-                    Tween(row, 0.22, { Size = UDim2.new(1, 0, 0, ROW_H) }):Play()
+                    Tween(row, 0.22, { Size = UDim2.new(1, 0, 0, RH()) }):Play()
                     Tween(arrowLbl, 0.20, { Rotation = 0 }):Play()
                     PlayUISound("click")
                     if flag then win._configData[flag] = value end
@@ -976,7 +984,7 @@ function LucidUI.Section:CreateDropdown(config)
             if expanded then
                 Tween(list, 0.15, { Size = UDim2.new(1, -20, 0, openH) }):Play()
                 Tween(row, 0.15, {
-                    Size = UDim2.new(1, 0, 0, ROW_H + SEARCH_H + openH + 12),
+                    Size = UDim2.new(1, 0, 0, RH() + SEARCH_H + openH + 12),
                 }):Play()
             end
         end)
@@ -986,12 +994,15 @@ function LucidUI.Section:CreateDropdown(config)
         expanded = not expanded
         local visibleCount = #optionBtns
         local openH = visibleCount * (OPT_H + OPT_P) + 8
+        local rh = RH()
+        list.Position = UDim2.fromOffset(10, rh + SEARCH_H + 4)
+        if searchBox then searchBox.Position = UDim2.fromOffset(10, rh + 4) end
         Tween(list, 0.28, {
             Size = UDim2.new(1, -20, 0, expanded and openH or 0),
             GroupTransparency = expanded and 0 or 1,
         }, Enum.EasingStyle.Quart):Play()
         Tween(row, 0.28, {
-            Size = UDim2.new(1, 0, 0, expanded and (ROW_H + SEARCH_H + openH + 12) or ROW_H),
+            Size = UDim2.new(1, 0, 0, expanded and (rh + SEARCH_H + openH + 12) or rh),
         }, Enum.EasingStyle.Quart):Play()
         Tween(arrowLbl, 0.24, { Rotation = expanded and 180 or 0 }):Play()
         PlayUISound("click")
@@ -1104,6 +1115,7 @@ function LucidUI.Section:CreateMultiDropdown(config)
         Position = UDim2.new(1, -24, 0, 0), Size = UDim2.fromOffset(20, ROW_H),
         ZIndex = 4, Parent = headerBtn,
     })
+    LucidUI._ChevronArrow(arrowLbl)
 
     -- [FIX] CanvasGroup for smooth reveal
     local listWrap = Create("CanvasGroup", {

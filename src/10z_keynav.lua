@@ -291,8 +291,9 @@ UserInputService.InputBegan:Connect(function(input, processed)
         local W = activeFocusedWindow()
         if not W then return end
         if W.SettingsOpen or W.Minimized or W.Floating then return end
-        local dir = UserInputService:IsKeyDown(Enum.KeyCode.LeftShift)
-                 or UserInputService:IsKeyDown(Enum.KeyCode.RightShift)
+        -- [FIX] `and`/`or` precedence: LeftShift used to yield `true`, not -1.
+        local dir = (UserInputService:IsKeyDown(Enum.KeyCode.LeftShift)
+                 or UserInputService:IsKeyDown(Enum.KeyCode.RightShift))
                  and -1 or 1
         cycleFocus(W, dir)
         return

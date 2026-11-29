@@ -85,8 +85,9 @@ function LucidUI.Window:_initDocking(config)
         BackgroundColor3 = self.Theme.Surface,
         BackgroundTransparency = 0.3,
         AutoButtonColor = false,
-        Size = UDim2.fromOffset(60, 28),
-        Position = UDim2.new(1, -70, 0.5, -14),
+        Size = UDim2.fromOffset(54, 28),
+        -- [FIX] Was at -70, right on top of the minimize/close buttons.
+        Position = UDim2.new(1, -186, 0.5, -14),
         Visible = false,
         ZIndex = 10,
         Parent = self.Header,
@@ -132,15 +133,44 @@ function LucidUI.Window:_computeDockZone()
     local m    = self._dockMargin or 12
     local topInset = GuiService.TopbarInset.Height
 
-    local nearLeft   = pos.X <= thr
-    local nearRight  = pos.X + size.X >= scrW - thr
-    -- [FIX] Use _dockMargin for the top threshold so the hitbox
-    -- matches where _dockRect actually snaps the window. Previously
-    -- used `thr` (default 30), which extended 18px past the snap
-    -- line (default 12), causing the preview to appear higher than
-    -- the resulting position.
-    local nearTop    = pos.Y <= m + topInset
-    local nearBottom = pos.Y + size.Y >= scrH - thr
+    local nearLeft, nearRight, nearTop, nearBottom
+
+    local p = self._dragPointer
+    if p then
+        -- [FIX] Mobile: detect the zone from the FINGER, not the window
+        -- bounds. On phones the window is almost screen-sized, so its
+        -- edges were "near" every side at once and every drag docked.
+        local gi = GuiService:GetGuiInset()
+        local px, py = p.X, p.Y + gi.Y
+        local band = math.max(thr, 28)
+        local cb   = band * 2.5 -- corner tolerance on the second axis
+
+        local edgeL = px <= band
+        local edgeR = px >= scrW - band
+        local edgeT = py <= topInset + band
+        local edgeB = py >= scrH - band
+
+        nearLeft   = edgeL or (px <= cb and (edgeT or edgeB))
+        nearRight  = edgeR or (px >= scrW - cb and (edgeT or edgeB))
+        nearTop    = edgeT or (py <= topInset + cb and (edgeL or edgeR))
+        nearBottom = edgeB or (py >= scrH - cb and (edgeL or edgeR))
+    else
+        nearLeft   = pos.X <= thr
+        nearRight  = pos.X + size.X >= scrW - thr
+        -- [FIX] Use _dockMargin for the top threshold so the hitbox
+        -- matches where _dockRect actually snaps the window.
+        nearTop    = pos.Y <= m + topInset
+        nearBottom = pos.Y + size.Y >= scrH - thr
+
+        -- [FIX] Window nearly as big as the screen → both sides "near".
+        -- Keep only the closer one.
+        if nearLeft and nearRight then
+            if pos.X <= scrW - (pos.X + size.X) then nearRight = false else nearLeft = false end
+        end
+        if nearTop and nearBottom then
+            if pos.Y - topInset <= scrH - (pos.Y + size.Y) then nearBottom = false else nearTop = false end
+        end
+    end
 
     if nearTop and nearLeft     then return "top-left"     end
     if nearTop and nearRight    then return "top-right"    end
@@ -168,8 +198,15 @@ function LucidUI.Window:_dockRect(zone)
 
     local availW = safeRight - safeLeft
     local availH = safeBottom - safeTop
-    local halfW  = availW / 2
-    local halfH  = availH / 2
+
+    -- [FIX] Half-screen zones were smaller than the window's minimum
+    -- size on phones (content got crushed). Never go below the minimum
+    -- (in real pixels = min * UIScale), but never exceed the safe area.
+    local scale = (self.UIScale and self.UIScale.Scale > 0) and self.UIScale.Scale or 1
+    local minW  = math.min((self._minWidth  or 320) * scale, availW)
+    local minH  = math.min((self._minHeight or 240) * scale, availH)
+    local halfW = math.max(availW / 2, minW)
+    local halfH = math.max(availH / 2, minH)
 
     local map = {
         ["left"]         = { x = safeLeft,             y = safeTop,            w = halfW, h = availH },
@@ -212,8 +249,10 @@ function LucidUI.Window:_onDragTick()
 
     if zone then
         local rect = self:_dockRect(zone)
-        preview.Position = UDim2.fromOffset(rect.x, rect.y)
-        preview.Size     = UDim2.fromOffset(rect.w, rect.h)
+        -- [FIX] rect is in real pixels; Gui children live in UIScale space.
+        local sc = (self.UIScale and self.UIScale.Scale > 0) and self.UIScale.Scale or 1
+        preview.Position = UDim2.fromOffset(rect.x / sc, rect.y / sc)
+        preview.Size     = UDim2.fromOffset(rect.w / sc, rect.h / sc)
         preview.Visible  = true
         pcall(function()
             TweenService:Create(preview, TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
@@ -278,10 +317,14 @@ function LucidUI.Window:DockTo(zone, instant)
         and TweenInfo.new(0)
         or  TweenInfo.new(self._dockSnapTime, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
 
+    -- [FIX] Main is anchored at (0.5, 0.5) and lives in UIScale space:
+    -- target the rect's CENTRE, in scaled units. The old code used the
+    -- top-left pixel as the centre, so docked windows landed off-screen.
+    local sc = (self.UIScale and self.UIScale.Scale > 0) and self.UIScale.Scale or 1
     pcall(function()
         TweenService:Create(self.Main, info, {
-            Size     = UDim2.fromOffset(rect.w, rect.h),
-            Position = UDim2.fromOffset(rect.x, rect.y),
+            Size     = UDim2.fromOffset(rect.w / sc, rect.h / sc),
+            Position = UDim2.fromOffset((rect.x + rect.w / 2) / sc, (rect.y + rect.h / 2) / sc),
         }):Play()
     end)
 
@@ -302,15 +345,12 @@ function LucidUI.Window:Undock(instant)
         and TweenInfo.new(0)
         or  TweenInfo.new(self._dockSnapTime, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
 
-    local scrW = self.Gui.AbsoluteSize.X
-    local scrH = self.Gui.AbsoluteSize.Y
-    local targetX = math.max((scrW - snap.width) / 2, 0)
-    local targetY = math.max((scrH - snap.height) / 2, 0)
-
+    -- [FIX] Anchor is (0.5, 0.5): go back to screen centre (scale
+    -- position), not a top-left pixel value.
     pcall(function()
         TweenService:Create(self.Main, info, {
             Size     = UDim2.fromOffset(snap.width, snap.height),
-            Position = UDim2.fromOffset(targetX, targetY),
+            Position = UDim2.new(0.5, 0, 0.5, 0),
         }):Play()
     end)
 

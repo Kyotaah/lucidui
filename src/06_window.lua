@@ -174,6 +174,7 @@ function LucidUI:CreateWindow(config)
         if cam then
             table.insert(W._conns, cam:GetPropertyChangedSignal("ViewportSize"):Connect(function()
                 if W.UIScale and W.UIScale.Parent then W.UIScale.Scale = GetResponsiveScale() end
+                if W._fitToViewport then pcall(function() W:_fitToViewport() end) end
                 pcall(function() ClampPosition(W.Main) end)
                 pcall(function() ClampPosition(W.FloatingPill) end)
             end))
@@ -227,6 +228,39 @@ function LucidUI:CreateWindow(config)
         W.Name, 16, Enum.Font.GothamBold, Vector2.new(2000, 44)
     )
     W._compactWidth = math.clamp(titlePx.X + 120, 220, W._width)
+
+    -- [FIX] Fit the window to small / portrait screens. Defaults (620x460
+    -- at scale 0.75) were wider than a 390px-wide phone, so the window
+    -- spilled off-screen and docking could never fit.
+    W._baseMin = { W._minWidth, W._minHeight }
+    W._baseMax = { W._maxWidth, W._maxHeight }
+    W._fitToViewport = function(self)
+        local cam = Camera or workspace.CurrentCamera
+        if not cam or not self.Main then return end
+        local vp = cam.ViewportSize
+        local sc = (self.UIScale and self.UIScale.Scale > 0) and self.UIScale.Scale or 1
+        local ins = (Compat and Compat.Device and Compat.Device.Insets)
+            or { left = 0, top = 0, right = 0, bottom = 0 }
+        local topbar = 0
+        pcall(function() topbar = game:GetService("GuiService").TopbarInset.Height end)
+        local availW = math.max((vp.X - ins.left - ins.right) / sc - 16, 200)
+        local availH = math.max((vp.Y - math.max(ins.top, topbar) - ins.bottom) / sc - 12, 160)
+        self._minWidth  = math.min(self._baseMin[1], availW)
+        self._minHeight = math.min(self._baseMin[2], availH)
+        self._maxWidth  = math.max(self._minWidth,  math.min(self._baseMax[1], availW))
+        self._maxHeight = math.max(self._minHeight, math.min(self._baseMax[2], availH))
+        self._width  = math.clamp(self._width,  self._minWidth,  self._maxWidth)
+        self._height = math.clamp(self._height, self._minHeight, self._maxHeight)
+        self._fullSize      = UDim2.fromOffset(self._width, self._height)
+        self._collapsedSize = UDim2.fromOffset(self._width, 44)
+        self._compactWidth  = math.clamp(
+            self._compactWidth or 220, math.min(220, self._width), self._width
+        )
+        if not self.Minimized and not self._docked then
+            self.Main.Size = self._fullSize
+        end
+    end
+    W:_fitToViewport()
 
     local pillTextPx = TextService:GetTextSize(
         W.Name, 13, Enum.Font.GothamBold, Vector2.new(2000, 32)
@@ -424,6 +458,7 @@ function LucidUI:CreateWindow(config)
         startPos     = nil,
         startSize    = nil,
         mainStartPos = nil,
+        mainStartAbs = nil,
     }
 
     W.Header.InputBegan:Connect(function(input)
@@ -446,6 +481,7 @@ function LucidUI:CreateWindow(config)
         gesture.mode         = "drag"
         gesture.startPos     = input.Position
         gesture.mainStartPos = W.Main.Position
+        gesture.mainStartAbs = W.Main.AbsolutePosition
     end)
 
     local resizeHandle = Create("TextButton", {
@@ -498,35 +534,45 @@ function LucidUI:CreateWindow(config)
         if input ~= gesture.input then return end
 
         if gesture.mode == "drag" then
+            -- [FIX] Work in absolute pixels (top-left), then convert the
+            -- delta back to UIScale offset units. The old code fed Offset
+            -- values (centre-anchored, unscaled) into the edge clamp.
+            local scale = (W.UIScale and W.UIScale.Scale > 0) and W.UIScale.Scale or 1
             local d = input.Position - gesture.startPos
-            local rawX = gesture.mainStartPos.X.Offset + d.X
-            local rawY = gesture.mainStartPos.Y.Offset + d.Y
+            local startAbs = gesture.mainStartAbs or W.Main.AbsolutePosition
+            local absX = startAbs.X + d.X
+            local absY = startAbs.Y + d.Y
 
             local cam = Camera or workspace.CurrentCamera
             if cam and W.Main then
                 local vp = cam.ViewportSize
                 local w  = W.Main.AbsoluteSize.X
                 local h  = W.Main.AbsoluteSize.Y
-                rawX, rawY = ApplyEdgeResistance(rawX, rawY, w, h, vp)
+                absX, absY = ApplyEdgeResistance(absX, absY, w, h, vp)
             end
 
             W.Main.Position = UDim2.new(
-                gesture.mainStartPos.X.Scale, rawX,
-                gesture.mainStartPos.Y.Scale, rawY
+                gesture.mainStartPos.X.Scale,
+                gesture.mainStartPos.X.Offset + (absX - startAbs.X) / scale,
+                gesture.mainStartPos.Y.Scale,
+                gesture.mainStartPos.Y.Offset + (absY - startAbs.Y) / scale
             )
+            W._dragPointer = input.Position
             if W._onDragTick then W:_onDragTick() end
 
         elseif gesture.mode == "resize" then
-            local d = input.Position - gesture.startPos
-            W._width  = math.clamp(gesture.startSize.X + d.X, W._minWidth,  W._maxWidth)
-            W._height = math.clamp(gesture.startSize.Y + d.Y, W._minHeight, W._maxHeight)
+            -- [FIX] Pointer delta is in pixels; sizes are in UIScale units.
+            local scale = (W.UIScale and W.UIScale.Scale > 0) and W.UIScale.Scale or 1
+            local d = (input.Position - gesture.startPos) / scale
+            W._width  = math.clamp(gesture.startSize.X + d.X, W._minWidth,  math.max(W._minWidth,  W._maxWidth))
+            W._height = math.clamp(gesture.startSize.Y + d.Y, W._minHeight, math.max(W._minHeight, W._maxHeight))
             W._fullSize      = UDim2.fromOffset(W._width, W._height)
             W._collapsedSize = UDim2.fromOffset(W._width, 44)
 
             local tpx = TextService:GetTextSize(
                 W.Name, 16, Enum.Font.GothamBold, Vector2.new(2000, 44)
             )
-            W._compactWidth = math.clamp(tpx.X + 120, 220, W._width)
+            W._compactWidth = math.clamp(tpx.X + 120, math.min(220, W._width), W._width)
 
             if not W.Minimized then
                 W.Main.Size    = UDim2.fromOffset(W._width, W._height)
@@ -550,12 +596,14 @@ function LucidUI:CreateWindow(config)
         end
 
         if wasDrag and W._onDragEnd then W:_onDragEnd() end
+        W._dragPointer = nil
 
         gesture.input        = nil
         gesture.mode         = nil
         gesture.startPos     = nil
         gesture.startSize    = nil
         gesture.mainStartPos = nil
+        gesture.mainStartAbs = nil
     end))
 
     table.insert(W._conns, UserInputService.InputBegan:Connect(function(input, processed)

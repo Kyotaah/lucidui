@@ -31,6 +31,9 @@ local SECTION_ORDER = {
     ["KEYBINDS"]          =  30,
     ["HOTKEYS"]           =  40,
     -- Behavior & feedback
+    ["INTERFACE"]         =  45,
+    ["UI DENSITY"]        =  46,
+    ["AI ASSISTANT"]      =  47,
     ["PERFORMANCE"]       =  50,
     ["DOCKING"]           =  60,
     ["WATERMARK"]         =  70,

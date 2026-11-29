@@ -480,6 +480,7 @@ function LucidUI:CreateOverlay(cfg)
                 ZIndex = 5,
                 Parent = titleBar,
             })
+            LucidUI._ChevronArrow(collapseBtn)
         end
     end
 
@@ -580,7 +581,7 @@ function LucidUI:CreateOverlay(cfg)
                         row.Visible = false
                     end
                 end
-                collapseBtn.Text = "▸"
+                Tween(collapseBtn, 0.18, { Rotation = -90 }):Play()
             else
                 Tween(container, 0.22, {
                     Size = normalSize or UDim2.fromOffset(cfg.Width or 180, 0),
@@ -590,7 +591,7 @@ function LucidUI:CreateOverlay(cfg)
                         row.Visible = true
                     end
                 end
-                collapseBtn.Text = "▾"
+                Tween(collapseBtn, 0.18, { Rotation = 0 }):Play()
             end
             PlayUISound("click")
         end)
