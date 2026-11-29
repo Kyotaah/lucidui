@@ -151,6 +151,7 @@ function LucidUI.Window:CreateTab(config)
     end)
 
     btn.MouseButton1Click:Connect(function()
+        if Gesture.IsDrag() then return end      -- swiping the tab strip must not switch tabs
         if not tab._visible then return end
         self:SelectTab(tab)
     end)
@@ -284,6 +285,7 @@ function LucidUI.Tab:CreateSection(nameOrConfig)
         section.Arrow     = arrowTxt
 
         headerBtn.MouseButton1Click:Connect(function()
+            if Gesture.IsDrag() then return end
             section:SetExpanded(not section.Expanded)
         end)
 

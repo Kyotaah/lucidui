@@ -370,6 +370,7 @@ local function renderResults(ui, list)
         end)
 
         row.MouseButton1Click:Connect(function()
+            if Gesture.IsDrag() then return end
             LucidUI:ClosePalette()
             task.spawn(jumpTo, entry)
         end)

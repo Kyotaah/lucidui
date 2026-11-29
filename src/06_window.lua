@@ -242,9 +242,11 @@ function LucidUI:CreateWindow(config)
         local ins = (Compat and Compat.Device and Compat.Device.Insets)
             or { left = 0, top = 0, right = 0, bottom = 0 }
         local topbar = 0
-        pcall(function() topbar = game:GetService("GuiService").TopbarInset.Height end)
-        local availW = math.max((vp.X - ins.left - ins.right) / sc - 16, 200)
-        local availH = math.max((vp.Y - math.max(ins.top, topbar) - ins.bottom) / sc - 12, 160)
+        if LucidUI and LucidUI._edgeMode == "strict" then
+            pcall(function() topbar = game:GetService("GuiService").TopbarInset.Height end)
+        end
+        local availW = math.max((vp.X - ins.left - ins.right) / sc - 8, 200)
+        local availH = math.max((vp.Y - math.max(ins.top, topbar) - ins.bottom) / sc - 6, 160)
         self._minWidth  = math.min(self._baseMin[1], availW)
         self._minHeight = math.min(self._baseMin[2], availH)
         self._maxWidth  = math.max(self._minWidth,  math.min(self._baseMax[1], availW))
@@ -548,7 +550,8 @@ function LucidUI:CreateWindow(config)
                 local vp = cam.ViewportSize
                 local w  = W.Main.AbsoluteSize.X
                 local h  = W.Main.AbsoluteSize.Y
-                absX, absY = ApplyEdgeResistance(absX, absY, w, h, vp)
+                local visX, visY = GetEdgeVisible(W.Main.AbsoluteSize, scale)
+                absX, absY = ApplyEdgeResistance(absX, absY, w, h, vp, w - visX, h - visY)
             end
 
             W.Main.Position = UDim2.new(

@@ -275,6 +275,21 @@ end
 -- ============================================================
 -- opts.instant = true → snap immediately (used for resize, resize-end)
 -- opts.duration / opts.style / opts.direction → customize the spring
+-- How much of a window (real px) must stay on screen for the current
+-- Edge limit mode. Shared by ClampPosition and the drag rubber band.
+--   strict  the whole window, below Roblox's top bar (old behaviour)
+--   normal  at least 60% of each side
+--   free    a small grab area (title bar) is enough
+local function GetEdgeVisible(size, scale)
+    local mode = (LucidUI and LucidUI._edgeMode) or "normal"
+    if mode == "strict" then
+        return size.X, size.Y, mode
+    elseif mode == "free" then
+        return math.min(size.X, 120 * scale), math.min(size.Y, 56 * scale), mode
+    end
+    return size.X * 0.6, size.Y * 0.6, mode
+end
+
 local function ClampPosition(frame, opts)
     opts = opts or {}
     local cam = Camera or workspace.CurrentCamera
@@ -284,29 +299,34 @@ local function ClampPosition(frame, opts)
     local pos  = frame.AbsolutePosition
     local size = frame.AbsoluteSize
 
-    -- Keep windows inside the SAFE area: below Roblox's top bar and
-    -- clear of notches / rounded corners (see 00c_device.lua).
-    local ins = (Compat and Compat.Device and Compat.Device.Insets)
-        or { left = 0, top = 0, right = 0, bottom = 0 }
-    local topbar = 0
-    pcall(function() topbar = game:GetService("GuiService").TopbarInset.Height end)
-    local minX = ins.left
-    local minY = math.max(ins.top, topbar)
-    local maxX = math.max(vp.X - ins.right - size.X, minX)
-    local maxY = math.max(vp.Y - ins.bottom - size.Y, minY)
-
-    local nx = math.clamp(pos.X, minX, maxX)
-    local ny = math.clamp(pos.Y, minY, maxY)
-
-    -- [FIX] Position offsets live in UIScale space, AbsolutePosition is in
-    -- real pixels. Without dividing by the scale the window drifted off
-    -- screen / snapped wrong on phones (scale 0.75).
+    -- Position offsets live in UIScale space, AbsolutePosition is in real
+    -- pixels, so the scale is needed to convert the correction below.
     local scale = 1
     do
         local gui = frame:FindFirstAncestorOfClass("ScreenGui")
         local us = gui and gui:FindFirstChildOfClass("UIScale")
         if us and us.Scale > 0 then scale = us.Scale end
     end
+
+    local ins = (Compat and Compat.Device and Compat.Device.Insets)
+        or { left = 0, top = 0, right = 0, bottom = 0 }
+
+    -- Edge limit (Settings > Interface > Edge limit)
+    local visX, visY, mode = GetEdgeVisible(size, scale)
+    local topbar = 0
+    if mode == "strict" then
+        pcall(function() topbar = game:GetService("GuiService").TopbarInset.Height end)
+    end
+
+    -- The title bar can never leave the top of the safe area, so the
+    -- window always stays reachable.
+    local minX = ins.left - (size.X - visX)
+    local minY = math.max(ins.top, topbar)
+    local maxX = math.max(vp.X - ins.right - visX, minX)
+    local maxY = math.max(vp.Y - ins.bottom - visY, minY)
+
+    local nx = math.clamp(pos.X, minX, maxX)
+    local ny = math.clamp(pos.Y, minY, maxY)
 
     local cur = frame.Position
     local dx = (nx - pos.X) / scale
@@ -348,11 +368,15 @@ end
     diminish. You can always feel the wall, but never blow past
     the screen far enough to lose the window.
 ]]
-local function ApplyEdgeResistance(rawX, rawY, w, h, vp)
-    local overLeft   = math.max(0, -rawX)
-    local overRight  = math.max(0, (rawX + w) - vp.X)
+local function ApplyEdgeResistance(rawX, rawY, w, h, vp, slackX, slackY)
+    -- slackX/slackY: how far the window may hang off the left/right/bottom
+    -- before the wall is felt (0 = old strict behaviour). The top never
+    -- gets slack so the title bar always stays reachable.
+    slackX, slackY = slackX or 0, slackY or 0
+    local overLeft   = math.max(0, -rawX - slackX)
+    local overRight  = math.max(0, (rawX + w) - vp.X - slackX)
     local overTop    = math.max(0, -rawY)
-    local overBottom = math.max(0, (rawY + h) - vp.Y)
+    local overBottom = math.max(0, (rawY + h) - vp.Y - slackY)
 
     local DAMP     = 4.0
     local MAX_PUSH = 60
