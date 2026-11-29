@@ -105,6 +105,64 @@ local function AttachPressScale(button, scaleAmount)
 end
 
 -- ============================================================
+-- Gesture — global "did the finger swipe?" tracker
+-- ============================================================
+-- Every tap handler asks Gesture.IsDrag() so that scrolling a list,
+-- swiping the tab strip or flicking the page never activates whatever
+-- button the finger happened to start on, and a tap that merely stops a
+-- coasting scroll (momentum) is ignored too.
+local Gesture = { active = false, moved = false, blocked = false,
+                  endedAt = 0, inertiaUntil = 0, _conns = {} }
+do
+    local THRESH = 12            -- real pixels before a press counts as a drag
+    local startPos, lastPos, lastT, speed = nil, nil, 0, 0
+
+    local function isPress(t)
+        return t == Enum.UserInputType.Touch or t == Enum.UserInputType.MouseButton1
+    end
+
+    table.insert(Gesture._conns, UserInputService.InputBegan:Connect(function(input)
+        if not isPress(input.UserInputType) then return end
+        startPos, lastPos, lastT, speed = input.Position, input.Position, tick(), 0
+        Gesture.active  = true
+        Gesture.moved   = false
+        Gesture.blocked = tick() < Gesture.inertiaUntil   -- landed on a coasting scroll
+    end))
+
+    table.insert(Gesture._conns, UserInputService.InputChanged:Connect(function(input)
+        if not Gesture.active or not startPos then return end
+        local t = input.UserInputType
+        if t ~= Enum.UserInputType.Touch and t ~= Enum.UserInputType.MouseMovement then return end
+        local now, pos = tick(), input.Position
+        if (pos - startPos).Magnitude > THRESH then Gesture.moved = true end
+        local dt = now - lastT
+        if dt > 0.001 then
+            speed = speed * 0.5 + ((pos - lastPos).Magnitude / dt) * 0.5
+        end
+        lastPos, lastT = pos, now
+    end))
+
+    table.insert(Gesture._conns, UserInputService.InputEnded:Connect(function(input)
+        local t = input.UserInputType
+        if not isPress(t) then return end
+        Gesture.active  = false
+        Gesture.endedAt = tick()
+        if Gesture.moved and t == Enum.UserInputType.Touch and speed > 350 then
+            -- A flick: the scroll frame keeps coasting for a moment.
+            Gesture.inertiaUntil = tick() + math.clamp(speed / 3500, 0.15, 0.6)
+        else
+            Gesture.inertiaUntil = 0
+        end
+    end))
+
+    function Gesture.IsDrag()
+        if Gesture.active then return Gesture.moved or Gesture.blocked end
+        if tick() - Gesture.endedAt < 0.4 then return Gesture.moved or Gesture.blocked end
+        return false
+    end
+end
+
+-- ============================================================
 -- BindTap — tap vs drag discriminator
 -- ============================================================
 local function BindTap(guiObject, callback, options)
@@ -129,6 +187,7 @@ local function BindTap(guiObject, callback, options)
     --   * Callback errors used to vanish inside pcall; they are now
     --     reported with warn() so a broken callback is visible.
     local lastFire, suppressUntil, downAt = 0, 0, 0
+    local pressBlocked = false      -- this press landed on a coasting scroll
 
     local function fire(input)
         local now = tick()
@@ -154,6 +213,8 @@ local function BindTap(guiObject, callback, options)
         local startTime = tick()
         local moved     = false
         local finished  = false
+        local blocked   = tick() < Gesture.inertiaUntil
+        pressBlocked = blocked
         downAt = startTime
 
         if onDown then
@@ -175,7 +236,7 @@ local function BindTap(guiObject, callback, options)
             cleanup()
 
             local duration = tick() - startTime
-            local isTap = (not moved) and duration <= maxDuration
+            local isTap = (not moved) and (not blocked) and duration <= maxDuration
 
             if isTap then
                 fire(input)
@@ -218,6 +279,7 @@ local function BindTap(guiObject, callback, options)
         guiObject.Activated:Connect(function(input)
             local now = tick()
             if now < suppressUntil then return end
+            if pressBlocked or Gesture.IsDrag() then return end
             if downAt > 0 and (now - downAt) > maxDuration then return end
             fire(input)
         end)

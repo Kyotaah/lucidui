@@ -569,6 +569,7 @@ function LucidUI:CreateOverlay(cfg)
     local normalSize
     if collapseBtn then
         collapseBtn.MouseButton1Click:Connect(function()
+            if Gesture.IsDrag() then return end
             collapsed = not collapsed
             if collapsed then
                 normalSize = container.Size

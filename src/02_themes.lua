@@ -15,7 +15,7 @@
 getgenv().LucidUI = getgenv().LucidUI or {}
 LucidUI = getgenv().LucidUI
 
-LucidUI._version = "0.12.0"
+LucidUI._version = "0.12.1"
 LucidUI._windows = LucidUI._windows or {}
 LucidUI._cleanupCallbacks = LucidUI._cleanupCallbacks or {}
 

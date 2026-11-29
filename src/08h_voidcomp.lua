@@ -654,6 +654,9 @@ function LucidUI.Section:CreateFilteredCardGrid(config)
     local cols = config.Columns or 4
     local cardH = config.CardHeight or 100
     local gap = 8
+    -- [FIX] was never declared: the first rebuildGrid() read a nil global
+    -- ("attempt to index nil with 'Sword'") and Get/Set wrote a global.
+    local selected = {}
 
     -- Group index
     local groupIndex = {}

@@ -82,6 +82,23 @@ function LucidUI:SetUIScale(value)
 end
 
 -- ------------------------------------------------------------
+-- Edge limit: strict | normal | free (see ClampPosition)
+-- ------------------------------------------------------------
+function LucidUI:SetEdgeMode(mode)
+    if mode ~= "strict" and mode ~= "normal" and mode ~= "free" then return false end
+    LucidUI._edgeMode = mode
+    prefs().edgeMode = (mode ~= "normal") and mode or nil
+    persist()
+    for _, W in ipairs(self._windows or {}) do
+        if W.Main and W.Main.Parent then
+            pcall(function() W:_fitToViewport() end)
+            pcall(function() ClampPosition(W.Main) end)
+        end
+    end
+    return true
+end
+
+-- ------------------------------------------------------------
 -- Reduced motion (honoured by the shared Tween helper)
 -- ------------------------------------------------------------
 function LucidUI:SetReduceMotion(on)
@@ -138,6 +155,7 @@ function LucidUI:ResetPreferences()
     end
     if Compat.Device then Compat.Device.UserScale = nil end
     LucidUI._reduceMotion = false
+    LucidUI._edgeMode = nil
     pcall(function() self:SetDensity("comfortable", true) end)
     persist()
     self:RefreshScale()
@@ -181,6 +199,17 @@ function LucidUI.Window:_buildInterfaceSettings()
         end,
     })
 
+    SK.Segmented(W, {
+        Label = "Edge limit", Width = 196,
+        Options = {
+            { Key = "strict", Text = "Strict" },
+            { Key = "normal", Text = "Normal" },
+            { Key = "free",   Text = "Free" },
+        },
+        Get = function() return LucidUI._edgeMode or "normal" end,
+        Set = function(k) LucidUI:SetEdgeMode(k) end,
+    })
+
     SK.Toggle(W, {
         Label = "Reduce motion",
         Get = function() return LucidUI._reduceMotion == true end,
@@ -205,6 +234,9 @@ function LucidUI.Window:_buildInterfaceSettings()
             notify("Preferences", "Reset to defaults.", "success")
         end,
     })
+
+    SK.Note(W, "Edge limit: Strict keeps the whole window on screen, Normal lets part of it "
+        .. "hang off the edges, Free lets you push it almost off screen.")
 
     local note = SK.Note(W, "")
     local function updateNote()
@@ -238,7 +270,13 @@ end
 -- ------------------------------------------------------------
 -- Apply saved preferences at load (prefs were loaded by 10d1)
 -- ------------------------------------------------------------
-LucidUI.Device = Compat.Device          -- public: LucidUI.Device.Kind / IsTouch / Insets ...
+LucidUI.Device  = Compat.Device         -- public: LucidUI.Device.Kind / IsTouch / Insets ...
+LucidUI.Gesture = Gesture               -- public: LucidUI.Gesture.IsDrag()
+
+LucidUI:OnCleanup(function()
+    for _, c in ipairs(Gesture._conns) do pcall(function() c:Disconnect() end) end
+    Gesture._conns = {}
+end)
 
 do
     local p = prefs()
@@ -246,6 +284,7 @@ do
         Compat.Device.UserScale = math.clamp(p.uiScale, 0.5, 2)
     end
     if p.reduceMotion == true then LucidUI._reduceMotion = true end
+    if p.edgeMode == "strict" or p.edgeMode == "free" then LucidUI._edgeMode = p.edgeMode end
 end
 
 end

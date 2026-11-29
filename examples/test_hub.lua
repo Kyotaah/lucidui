@@ -269,6 +269,10 @@ try("Density and scale", function()
         Name = "UI scale", Options = { "auto", "0.8", "1.0", "1.2", "1.4" }, Default = "auto",
         Callback = function(v) LucidUI:SetUIScale(v ~= "auto" and tonumber(v) or nil) end,
     })
+    s:CreateRadio({
+        Name = "Edge limit", Options = { "strict", "normal", "free" }, Default = LucidUI._edgeMode or "normal",
+        Callback = function(v) LucidUI:SetEdgeMode(v) end,
+    })
     s:CreateToggle({
         Name = "Reduce motion", CurrentValue = LucidUI._reduceMotion == true,
         Callback = function(v) LucidUI:SetReduceMotion(v) end,
@@ -426,6 +430,17 @@ runSelfTests = function()
         expect(Window:GetDockZone() == "left", "zone is " .. tostring(Window:GetDockZone()))
         Window:Undock(true)
         task.wait(0.4)
+    end)
+    add("Gesture tracker", function()
+        expect(LucidUI.Gesture and type(LucidUI.Gesture.IsDrag) == "function", "LucidUI.Gesture missing")
+        expect(LucidUI.Gesture.IsDrag() == false, "reports a drag while idle")
+    end)
+    add("Edge modes", function()
+        local start = LucidUI._edgeMode or "normal"
+        for _, m in ipairs({ "strict", "free", "normal" }) do
+            expect(LucidUI:SetEdgeMode(m), "SetEdgeMode(" .. m .. ") failed")
+        end
+        LucidUI:SetEdgeMode(start)
     end)
     add("Reduce motion flag", function()
         LucidUI:SetReduceMotion(true)

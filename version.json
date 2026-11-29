@@ -1,5 +1,5 @@
 {
-    "version": "0.12.0",
-    "changelog": "AI assistant tab, device-aware scale, premium icons, density engine, tap/dropdown fixes, test hub",
+    "version": "0.12.1",
+    "changelog": "Looser edge limit (Strict/Normal/Free setting), swipe/scroll no longer triggers taps, Void card grid fix",
     "url": "https://github.com/Kyotaah/lucidui/releases/latest"
 }
