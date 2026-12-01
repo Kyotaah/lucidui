@@ -790,12 +790,12 @@ function LucidUI.Window:_buildThemeSettings()
         for i, name in ipairs(options) do
             local isActive = (name == self.ThemeName)
             local opt = Create("TextButton", {
-                Text = (isActive and "✓  " or "    ") .. name,
+                Text = (isActive and "✓  " or "") .. name,
                 Font = Enum.Font.GothamMedium, TextSize = 13,
                 TextColor3 = isActive and self.Theme.Accent or self.Theme.TextPrimary,
                 BackgroundColor3 = isActive and self.Theme.Surface or self.Theme.Background,
                 BackgroundTransparency = isActive and 0.3 or 0.5,
-                TextXAlignment = Enum.TextXAlignment.Left,
+                TextXAlignment = Enum.TextXAlignment.Center,
                 AutoButtonColor = false,
                 Size = UDim2.new(1, 0, 0, 32), LayoutOrder = i, Parent = list,
             })

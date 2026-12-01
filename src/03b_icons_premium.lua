@@ -248,7 +248,8 @@ BuildGearIcon = function(parent, size, color, holeColor, opts)
     holder:SetAttribute("_lucidIcon", true)
 
     local parts = {}
-    local tw, tl, td = 3.7 * s, 4.0 * s, 9.4 * s
+    -- Chunky 8-tooth cog with a true hole and a small axle dot.
+    local tw, tl, td = 3.6 * s, 4.6 * s, 9.0 * s
     for i = 1, 8 do
         local ang = (i - 1) * 45
         local rad = math.rad(ang - 90)
@@ -265,8 +266,8 @@ BuildGearIcon = function(parent, size, color, holeColor, opts)
         table.insert(parts, tooth)
     end
 
-    local ringW = 5.3 * s
-    local ringD = math.max(2 * 5.35 * s - ringW, 1)
+    local ringW = 3.6 * s
+    local ringD = math.max(6.8 * s, 1)
     local ringF = Create("Frame", {
         Name = "GearRing",
         Size = UDim2.fromOffset(ringD, ringD),
@@ -278,6 +279,21 @@ BuildGearIcon = function(parent, size, color, holeColor, opts)
     })
     Corner(999, ringF)
     local ringStroke = Stroke(color, ringW, 0, ringF)
+
+    -- Axle dot in the middle of the hole (a Frame, so it recolours and
+    -- fades together with the teeth).
+    local dotD = math.max(2.4 * s, 1.5)
+    local dot = Create("Frame", {
+        Name = "GearAxle",
+        Size = UDim2.fromOffset(dotD, dotD),
+        Position = UDim2.fromScale(0.5, 0.5),
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        BackgroundColor3 = color,
+        BorderSizePixel = 0,
+        Parent = holder,
+    })
+    Corner(999, dot)
+    table.insert(parts, dot)
 
     local lead = parts[1]
     lead:GetPropertyChangedSignal("BackgroundColor3"):Connect(function()

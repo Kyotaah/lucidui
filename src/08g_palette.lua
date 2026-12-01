@@ -369,8 +369,9 @@ local function renderResults(ui, list)
                 { BackgroundTransparency = 1 }):Play()
         end)
 
+        Gesture.Arm(row)
         row.MouseButton1Click:Connect(function()
-            if Gesture.IsDrag() then return end
+            if Gesture.IsDrag(row) then return end
             LucidUI:ClosePalette()
             task.spawn(jumpTo, entry)
         end)
