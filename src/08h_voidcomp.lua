@@ -811,7 +811,7 @@ function LucidUI.Section:CreateFilteredCardGrid(config)
             BackgroundColor3 = VP and VP.BgLight or theme.Surface,
             BackgroundTransparency = 0.3,
             AutoButtonColor = false,
-            TextXAlignment = Enum.TextXAlignment.Left,
+            TextXAlignment = Enum.TextXAlignment.Center,
             Size = UDim2.new(1, 0, 0, 26),
             Position = UDim2.fromOffset(0, 3 + (i - 1) * 28),
             LayoutOrder = i,

@@ -245,8 +245,9 @@ function LucidUI:CreateWindow(config)
         if LucidUI and LucidUI._edgeMode == "strict" then
             pcall(function() topbar = game:GetService("GuiService").TopbarInset.Height end)
         end
-        local availW = math.max((vp.X - ins.left - ins.right) / sc - 8, 200)
-        local availH = math.max((vp.Y - math.max(ins.top, topbar) - ins.bottom) / sc - 6, 160)
+        local strict = LucidUI and LucidUI._edgeMode == "strict"
+        local availW = math.max((vp.X - (strict and (ins.left + ins.right) or 0)) / sc - 8, 200)
+        local availH = math.max((vp.Y - (strict and (math.max(ins.top, topbar) + ins.bottom) or 0)) / sc - 6, 160)
         self._minWidth  = math.min(self._baseMin[1], availW)
         self._minHeight = math.min(self._baseMin[2], availH)
         self._maxWidth  = math.max(self._minWidth,  math.min(self._baseMax[1], availW))
@@ -287,31 +288,30 @@ function LucidUI:CreateWindow(config)
     end
 
     local gearHolder, gearRing, gearParts, gearHole =
-        BuildGearIcon(settingsBtn, 18, W.Theme.TextSecondary, W.Theme.Background)
+        BuildGearIcon(settingsBtn, 20, W.Theme.TextSecondary, W.Theme.Background)
     gearHolder.Position = UDim2.fromScale(0.5, 0.5)
     gearHolder.AnchorPoint = Vector2.new(0.5, 0.5)
 
-    local gearRot   = 0
-    local gearSpeed = 30
-    table.insert(W._conns, RunService.RenderStepped:Connect(function(dt)
-        if not gearRing or not gearRing.Parent then return end
-        gearRot = (gearRot + dt * gearSpeed) % 360
-        gearRing.Rotation = gearRot
-    end))
-
-    BindTap(settingsBtn, function() W:ToggleSettings() end)
+    -- Calm by default: no constant spinning. The cog turns a quarter on
+    -- every tap (a springy Back ease) and brightens on hover.
+    local gearTurn = 0
+    BindTap(settingsBtn, function()
+        gearTurn = gearTurn + 90
+        if gearRing and gearRing.Parent then
+            Tween(gearRing, 0.5, { Rotation = gearTurn }, Enum.EasingStyle.Back):Play()
+        end
+        W:ToggleSettings()
+    end)
 
     settingsBtn.MouseEnter:Connect(function()
         for _, p in ipairs(gearParts) do
             Tween(p, 0.15, { BackgroundColor3 = W.Theme.Accent }):Play()
         end
-        gearSpeed = 120
     end)
     settingsBtn.MouseLeave:Connect(function()
         for _, p in ipairs(gearParts) do
             Tween(p, 0.15, { BackgroundColor3 = W.Theme.TextSecondary }):Play()
         end
-        gearSpeed = 30
     end)
 
     W._gearRefs = { parts = gearParts, hole = gearHole, ring = gearRing }

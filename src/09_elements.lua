@@ -2033,8 +2033,11 @@ function LucidUI.Section:CreateConfirmDialog(config)
             BackgroundTransparency = 1, ZIndex = 1,
             Parent = modal,
         })
+        -- Stacked with a layout (title, message, buttons) so a long title or
+        -- message can never run into the row below it.
         local card = Create("CanvasGroup", {
-            Size = UDim2.fromOffset(340, 180),
+            Size = UDim2.fromOffset(340, 0),
+            AutomaticSize = Enum.AutomaticSize.Y,
             Position = UDim2.fromScale(0.5, 0.5),
             AnchorPoint = Vector2.new(0.5, 0.5),
             BackgroundColor3 = win.Theme.Background,
@@ -2045,6 +2048,14 @@ function LucidUI.Section:CreateConfirmDialog(config)
         })
         Corner(16, card)
         Stroke(win.Theme.Border, 1, 0.5, card)
+        Create("UIPadding", {
+            PaddingTop = UDim.new(0, 24), PaddingBottom = UDim.new(0, 18),
+            PaddingLeft = UDim.new(0, 22), PaddingRight = UDim.new(0, 22), Parent = card,
+        })
+        Create("UIListLayout", {
+            Padding = UDim.new(0, 12), SortOrder = Enum.SortOrder.LayoutOrder,
+            HorizontalAlignment = Enum.HorizontalAlignment.Center, Parent = card,
+        })
 
         local popScale = Instance.new("UIScale")
         popScale.Scale = 0.82
@@ -2055,19 +2066,20 @@ function LucidUI.Section:CreateConfirmDialog(config)
             Font = Enum.Font.GothamBold, TextSize = 18,
             TextColor3 = win.Theme.TextPrimary, BackgroundTransparency = 1,
             TextXAlignment = Enum.TextXAlignment.Center,
-            Position = UDim2.fromOffset(0, 30),
-            Size = UDim2.new(1, 0, 0, 24),
-            ZIndex = 3, Parent = card,
+            TextYAlignment = Enum.TextYAlignment.Center,
+            TextWrapped = true,
+            Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
+            LayoutOrder = 1, ZIndex = 3, Parent = card,
         })
         Create("TextLabel", {
             Text = config.Message or "This action cannot be undone.",
             Font = Enum.Font.Gotham, TextSize = 13,
             TextColor3 = win.Theme.TextSecondary, BackgroundTransparency = 1,
             TextXAlignment = Enum.TextXAlignment.Center,
+            TextYAlignment = Enum.TextYAlignment.Center,
             TextWrapped = true,
-            Position = UDim2.fromOffset(24, 60),
-            Size = UDim2.new(1, -48, 0, 60),
-            ZIndex = 3, Parent = card,
+            Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
+            LayoutOrder = 2, ZIndex = 3, Parent = card,
         })
 
         local function close()
@@ -2081,31 +2093,43 @@ function LucidUI.Section:CreateConfirmDialog(config)
             end)
         end
 
-        local yes = Create("TextButton", {
-            Text = config.ConfirmText or "Confirm",
-            Font = Enum.Font.GothamBold, TextSize = 13,
-            TextColor3 = Color3.fromRGB(255, 255, 255),
-            BackgroundColor3 = config.ConfirmColor or Color3.fromRGB(220, 60, 60),
-            BackgroundTransparency = 0.15, AutoButtonColor = false,
-            Size = UDim2.fromOffset(140, 34),
-            Position = UDim2.new(0.5, 78, 1, -50),
-            AnchorPoint = Vector2.new(0.5, 0),
-            ZIndex = 3, Parent = card,
+        local btnRow = Create("Frame", {
+            BackgroundTransparency = 1,
+            Size = UDim2.new(1, 0, 0, 38),
+            LayoutOrder = 3, ZIndex = 3, Parent = card,
         })
-        Corner(8, yes)
+        Create("UIListLayout", {
+            FillDirection = Enum.FillDirection.Horizontal,
+            HorizontalAlignment = Enum.HorizontalAlignment.Center,
+            VerticalAlignment = Enum.VerticalAlignment.Center,
+            Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder, Parent = btnRow,
+        })
 
         local no = Create("TextButton", {
             Text = config.CancelText or "Cancel",
             Font = Enum.Font.GothamBold, TextSize = 13,
             TextColor3 = win.Theme.TextPrimary,
+            TextXAlignment = Enum.TextXAlignment.Center,
+            TextYAlignment = Enum.TextYAlignment.Center,
             BackgroundColor3 = win.Theme.Surface,
             BackgroundTransparency = 0.3, AutoButtonColor = false,
-            Size = UDim2.fromOffset(140, 34),
-            Position = UDim2.new(0.5, -78, 1, -50),
-            AnchorPoint = Vector2.new(0.5, 0),
-            ZIndex = 3, Parent = card,
+            Size = UDim2.new(0.5, -5, 1, 0), LayoutOrder = 1,
+            ZIndex = 3, Parent = btnRow,
         })
         Corner(8, no)
+
+        local yes = Create("TextButton", {
+            Text = config.ConfirmText or "Confirm",
+            Font = Enum.Font.GothamBold, TextSize = 13,
+            TextColor3 = Color3.fromRGB(255, 255, 255),
+            TextXAlignment = Enum.TextXAlignment.Center,
+            TextYAlignment = Enum.TextYAlignment.Center,
+            BackgroundColor3 = config.ConfirmColor or Color3.fromRGB(220, 60, 60),
+            BackgroundTransparency = 0.15, AutoButtonColor = false,
+            Size = UDim2.new(0.5, -5, 1, 0), LayoutOrder = 2,
+            ZIndex = 3, Parent = btnRow,
+        })
+        Corner(8, yes)
 
         BindTap(yes, function()
             close()
@@ -2192,10 +2216,16 @@ function LucidUI.Section:CreateTable(config)
         BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0),
         AutomaticSize = Enum.AutomaticSize.Y, Parent = wrapper,
     })
+    -- [FIX] The header and the body used to sit at the same Y, so the first
+    -- data row was drawn on top of the header. A vertical layout stacks them.
+    Create("UIListLayout", {
+        Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder, Parent = pad,
+    })
+    Create("UIPadding", { PaddingBottom = UDim.new(0, 4), Parent = pad })
 
     local header = Create("Frame", {
         BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, headerH),
-        ZIndex = 3, Parent = pad,
+        LayoutOrder = 1, ZIndex = 3, Parent = pad,
     })
     local headerLine = Create("Frame", {
         Size = UDim2.new(1, -20, 0, 1),
@@ -2214,13 +2244,22 @@ function LucidUI.Section:CreateTable(config)
         ScrollingDirection = Enum.ScrollingDirection.Y,
         CanvasSize = UDim2.new(0, 0, 0, 0),
         AutomaticCanvasSize = Enum.AutomaticSize.Y,
-        ZIndex = 3, Parent = pad,
+        LayoutOrder = 2, ZIndex = 3, Parent = pad,
     })
     Create("UIListLayout", {
         Padding = UDim.new(0, 0), SortOrder = Enum.SortOrder.LayoutOrder, Parent = body,
     })
 
     local headerBtns = {}
+
+    -- Column text alignment: centered by default, `Align = "Left" | "Right"`
+    -- per column to override.
+    local function alignOf(col)
+        local a = col and col.Align
+        if a == "Left" then return Enum.TextXAlignment.Left end
+        if a == "Right" then return Enum.TextXAlignment.Right end
+        return Enum.TextXAlignment.Center
+    end
 
     local function compareRows(a, b, colIdx, ascending)
         local av, bv = a[colIdx], b[colIdx]
@@ -2262,20 +2301,21 @@ function LucidUI.Section:CreateTable(config)
                 rowFrame.BackgroundTransparency = 0.65
             end
 
-            local cursorX = 10
+            local cumFrac = 0
             for c = 1, #columns do
                 local frac = colFracs[c]
                 Create("TextLabel", {
                     Text = rowData[c] ~= nil and tostring(rowData[c]) or "",
                     Font = Enum.Font.Gotham, TextSize = 12,
                     TextColor3 = theme.TextPrimary, BackgroundTransparency = 1,
-                    TextXAlignment = Enum.TextXAlignment.Left,
+                    TextXAlignment = alignOf(columns[c]),
+                    TextYAlignment = Enum.TextYAlignment.Center,
                     TextTruncate = Enum.TextTruncate.AtEnd,
-                    Position = UDim2.new(cursorX / 620, 0, 0, 0),
-                    Size = UDim2.new(frac * (1 - 40/620), 0, 1, 0),
+                    Position = UDim2.new(cumFrac, 8, 0, 0),
+                    Size = UDim2.new(frac, -16, 1, 0),
                     ZIndex = 5, Parent = rowFrame,
                 })
-                cursorX = cursorX + 620 * frac
+                cumFrac = cumFrac + frac
             end
 
             rowFrame.MouseEnter:Connect(function()
@@ -2305,13 +2345,13 @@ function LucidUI.Section:CreateTable(config)
         for _, b in ipairs(headerBtns) do pcall(function() b:Destroy() end) end
         headerBtns = {}
 
-        local cursorX = 10
+        local cumFrac = 0
         for i, col in ipairs(columns) do
             local frac = colFracs[i]
             local btn = Create("TextButton", {
                 Text = "", BackgroundTransparency = 1, AutoButtonColor = false,
-                Position = UDim2.new(cursorX / 620, 0, 0, 0),
-                Size = UDim2.new(frac * (1 - 40/620), 0, 1, 0),
+                Position = UDim2.new(cumFrac, 8, 0, 0),
+                Size = UDim2.new(frac, -16, 1, 0),
                 ZIndex = 4, Parent = header,
             })
 
@@ -2319,16 +2359,20 @@ function LucidUI.Section:CreateTable(config)
                 Text = tostring(col.Name or ("Col " .. i)),
                 Font = Enum.Font.GothamBold, TextSize = 11,
                 TextColor3 = theme.TextMuted, BackgroundTransparency = 1,
-                TextXAlignment = Enum.TextXAlignment.Left,
+                TextXAlignment = alignOf(col),
+                TextYAlignment = Enum.TextYAlignment.Center,
                 TextTruncate = Enum.TextTruncate.AtEnd,
-                Size = UDim2.fromScale(1, 1), ZIndex = 5, Parent = btn,
+                Size = UDim2.new(1, -14, 1, 0), ZIndex = 5, Parent = btn,
             })
 
+            -- Sort arrow sits at the far right so it never pushes the
+            -- (centered) column name off-centre.
             local arrow = Create("TextLabel", {
                 Text = "", Font = Enum.Font.GothamBold, TextSize = 10,
                 TextColor3 = theme.Accent, BackgroundTransparency = 1,
                 TextXAlignment = Enum.TextXAlignment.Right,
-                Size = UDim2.new(1, -4, 1, 0), ZIndex = 6, Parent = btn,
+                TextYAlignment = Enum.TextYAlignment.Center,
+                Size = UDim2.new(1, 0, 1, 0), ZIndex = 6, Parent = btn,
             })
 
             if sortable then
@@ -2365,7 +2409,7 @@ function LucidUI.Section:CreateTable(config)
             end
 
             table.insert(headerBtns, btn)
-            cursorX = cursorX + 620 * frac
+            cumFrac = cumFrac + frac
         end
     end
 

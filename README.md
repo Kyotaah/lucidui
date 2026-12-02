@@ -59,7 +59,7 @@ That's basically the whole API surface for a simple hub. Everything else is vari
 
 **Premium icons.** Every icon is drawn from Frames (no fonts or images, so nothing turns into a tofu box on a phone). `LucidUI.BuildIcon(name, parent, size, color)` builds one anywhere.
 
-**Edge limit and swipe safety.** Settings > Interface > Edge limit (Strict / Normal / Free, also `LucidUI:SetEdgeMode(mode)`) decides how much of the window must stay on screen; Normal is the default. Scrolling or swiping never triggers a tap, and a tap that only stops a coasting scroll is ignored (`LucidUI.Gesture.IsDrag()` for your own handlers).
+**Edge limit and swipe safety.** Settings > Interface > Edge limit (Strict / Normal / Free, also `LucidUI:SetEdgeMode(mode)`) decides how much of the window must stay on screen; Normal is the default. Scrolling or swiping never triggers a tap (it also watches the scroll frames themselves), and a tap that only stops a coasting scroll is ignored (`LucidUI.Gesture.IsDrag(button)` for your own handlers). Table columns are centered by default; set `Align = "Left"` or `"Right"` on a column to change it.
 
 **Test hub.** `examples/test_hub.lua` builds every element and setting and runs a PASS / FAIL self-test, including a check that dropdowns actually open.
 

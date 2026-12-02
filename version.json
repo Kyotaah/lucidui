@@ -1,5 +1,5 @@
 {
-    "version": "0.12.1",
-    "changelog": "Looser edge limit (Strict/Normal/Free setting), swipe/scroll no longer triggers taps, Void card grid fix",
+    "version": "0.12.2",
+    "changelog": "Swipes/scrolls never trigger taps (scroll-aware), top edge no longer pushes the window down, redesigned gear icon, table/dialog overlap fixed, centered text",
     "url": "https://github.com/Kyotaah/lucidui/releases/latest"
 }

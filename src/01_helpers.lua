@@ -278,7 +278,7 @@ end
 -- How much of a window (real px) must stay on screen for the current
 -- Edge limit mode. Shared by ClampPosition and the drag rubber band.
 --   strict  the whole window, below Roblox's top bar (old behaviour)
---   normal  at least 60% of each side
+--   normal  at least half of each side
 --   free    a small grab area (title bar) is enough
 local function GetEdgeVisible(size, scale)
     local mode = (LucidUI and LucidUI._edgeMode) or "normal"
@@ -287,7 +287,7 @@ local function GetEdgeVisible(size, scale)
     elseif mode == "free" then
         return math.min(size.X, 120 * scale), math.min(size.Y, 56 * scale), mode
     end
-    return size.X * 0.6, size.Y * 0.6, mode
+    return size.X * 0.5, size.Y * 0.5, mode
 end
 
 local function ClampPosition(frame, opts)
@@ -318,12 +318,22 @@ local function ClampPosition(frame, opts)
         pcall(function() topbar = game:GetService("GuiService").TopbarInset.Height end)
     end
 
-    -- The title bar can never leave the top of the safe area, so the
-    -- window always stays reachable.
-    local minX = ins.left - (size.X - visX)
-    local minY = math.max(ins.top, topbar)
-    local maxX = math.max(vp.X - ins.right - visX, minX)
-    local maxY = math.max(vp.Y - ins.bottom - visY, minY)
+    -- Strict respects the safe area and Roblox's top bar. Normal/Free
+    -- ignore both (the GUI sits on a full-screen ScreenGui), so dragging
+    -- up under the top bar no longer pushes the window back down. The
+    -- title bar still can't leave the top of the screen.
+    local minX, minY, maxX, maxY
+    if mode == "strict" then
+        minX = ins.left
+        minY = math.max(ins.top, topbar)
+        maxX = math.max(vp.X - ins.right - visX, minX)
+        maxY = math.max(vp.Y - ins.bottom - visY, minY)
+    else
+        minX = -(size.X - visX)
+        minY = 0
+        maxX = math.max(vp.X - visX, minX)
+        maxY = math.max(vp.Y - visY, minY)
+    end
 
     local nx = math.clamp(pos.X, minX, maxX)
     local ny = math.clamp(pos.Y, minY, maxY)

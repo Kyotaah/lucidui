@@ -105,20 +105,71 @@ local function AttachPressScale(button, scaleAmount)
 end
 
 -- ============================================================
--- Gesture — global "did the finger swipe?" tracker
+-- Gesture — global "did the finger swipe / scroll?" tracker
 -- ============================================================
--- Every tap handler asks Gesture.IsDrag() so that scrolling a list,
+-- Every tap handler asks Gesture.IsDrag(obj) so that scrolling a list,
 -- swiping the tab strip or flicking the page never activates whatever
 -- button the finger happened to start on, and a tap that merely stops a
 -- coasting scroll (momentum) is ignored too.
+--
+-- Two independent signals, so one failing never lets a swipe through:
+--   * pointer travel   (finger moved more than a few pixels)
+--   * scroll evidence  (a ScrollingFrame above the button changed its
+--                       CanvasPosition during, or just before, the press)
 local Gesture = { active = false, moved = false, blocked = false,
-                  endedAt = 0, inertiaUntil = 0, _conns = {} }
+                  pressAt = 0, endedAt = 0, inertiaUntil = 0,
+                  _conns = {}, _scroll = setmetatable({}, { __mode = "k" }) }
 do
     local THRESH = 12            -- real pixels before a press counts as a drag
+    local COAST  = 0.12          -- seconds a scroll is treated as "still coasting"
     local startPos, lastPos, lastT, speed = nil, nil, 0, 0
 
     local function isPress(t)
         return t == Enum.UserInputType.Touch or t == Enum.UserInputType.MouseButton1
+    end
+
+    local function watch(sf)
+        local info = Gesture._scroll[sf]
+        if info then return info end
+        info = { last = 0 }
+        Gesture._scroll[sf] = info
+        sf:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
+            info.last = tick()
+        end)
+        return info
+    end
+
+    -- Start watching every ScrollingFrame above `obj` (now, or as soon as
+    -- it is parented). Call once when a clickable is built.
+    function Gesture.Arm(obj)
+        local function arm()
+            local p, found = obj.Parent, false
+            while p do
+                if p:IsA("ScrollingFrame") then watch(p); found = true end
+                p = p.Parent
+            end
+            return found
+        end
+        if arm() then return end
+        local conn
+        conn = obj.AncestryChanged:Connect(function()
+            if (arm() or obj:FindFirstAncestorWhichIsA("LayerCollector")) and conn then
+                conn:Disconnect(); conn = nil
+            end
+        end)
+    end
+
+    -- True when a ScrollingFrame above `obj` moved at/after time `since`.
+    function Gesture.ScrolledSince(obj, since)
+        local p = obj and obj.Parent
+        while p do
+            if p:IsA("ScrollingFrame") then
+                local info = Gesture._scroll[p]
+                if info and info.last >= since then return true end
+            end
+            p = p.Parent
+        end
+        return false
     end
 
     table.insert(Gesture._conns, UserInputService.InputBegan:Connect(function(input)
@@ -126,6 +177,7 @@ do
         startPos, lastPos, lastT, speed = input.Position, input.Position, tick(), 0
         Gesture.active  = true
         Gesture.moved   = false
+        Gesture.pressAt = tick()
         Gesture.blocked = tick() < Gesture.inertiaUntil   -- landed on a coasting scroll
     end))
 
@@ -145,6 +197,9 @@ do
     table.insert(Gesture._conns, UserInputService.InputEnded:Connect(function(input)
         local t = input.UserInputType
         if not isPress(t) then return end
+        if startPos and (input.Position - startPos).Magnitude > THRESH then
+            Gesture.moved = true
+        end
         Gesture.active  = false
         Gesture.endedAt = tick()
         if Gesture.moved and t == Enum.UserInputType.Touch and speed > 350 then
@@ -155,9 +210,12 @@ do
         end
     end))
 
-    function Gesture.IsDrag()
-        if Gesture.active then return Gesture.moved or Gesture.blocked end
-        if tick() - Gesture.endedAt < 0.4 then return Gesture.moved or Gesture.blocked end
+    -- `obj` (optional) lets the check also look at the scroll frames above
+    -- the button that is being activated.
+    function Gesture.IsDrag(obj)
+        if not Gesture.active and tick() - Gesture.endedAt >= 0.4 then return false end
+        if Gesture.moved or Gesture.blocked then return true end
+        if obj and Gesture.ScrolledSince(obj, Gesture.pressAt - COAST) then return true end
         return false
     end
 end
@@ -178,6 +236,8 @@ local function BindTap(guiObject, callback, options)
     if withScale then
         AttachPressScale(guiObject, options.ScaleAmount)
     end
+
+    Gesture.Arm(guiObject)
 
     -- [FIX] One physical tap must produce exactly ONE callback.
     --   * Touch + emulated mouse (Studio emulator, touch laptops, some
@@ -213,7 +273,9 @@ local function BindTap(guiObject, callback, options)
         local startTime = tick()
         local moved     = false
         local finished  = false
+        -- landed on a coasting scroll (speed guess OR the frame really moved)
         local blocked   = tick() < Gesture.inertiaUntil
+            or Gesture.ScrolledSince(guiObject, startTime - 0.12)
         pressBlocked = blocked
         downAt = startTime
 
@@ -236,7 +298,10 @@ local function BindTap(guiObject, callback, options)
             cleanup()
 
             local duration = tick() - startTime
-            local isTap = (not moved) and (not blocked) and duration <= maxDuration
+            if (input.Position - startPos).Magnitude > moveThreshold then moved = true end
+            local scrolled = Gesture.ScrolledSince(guiObject, startTime - 0.12)
+            local isTap = (not moved) and (not blocked) and (not scrolled)
+                and (not Gesture.IsDrag()) and duration <= maxDuration
 
             if isTap then
                 fire(input)
@@ -279,7 +344,7 @@ local function BindTap(guiObject, callback, options)
         guiObject.Activated:Connect(function(input)
             local now = tick()
             if now < suppressUntil then return end
-            if pressBlocked or Gesture.IsDrag() then return end
+            if pressBlocked or Gesture.IsDrag(guiObject) then return end
             if downAt > 0 and (now - downAt) > maxDuration then return end
             fire(input)
         end)

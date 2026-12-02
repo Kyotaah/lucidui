@@ -211,7 +211,7 @@ try("Table and dialog", function()
         MaxHeight = 160,
         OnRowClick = function(i, row) print("[TestHub] row", i, row and row[1]) end,
     })
-    s:CreateConfirmDialog({
+    refs.dialog = s:CreateConfirmDialog({
         Name = "Confirm dialog", Title = "Are you sure?", Message = "This is only a test.",
         ConfirmText = "Yes", CancelText = "No",
         OnConfirm = function() toast("Dialog", "Confirmed", "success") end,
@@ -385,6 +385,45 @@ runSelfTests = function()
     add("Dropdown opens", function() return dropdownOpens(refs.dropdown) end)
     add("Long dropdown opens", function() return dropdownOpens(refs.longDropdown) end)
     add("Multi dropdown opens", function() return dropdownOpens(refs.multi) end)
+
+    add("Table header vs rows", function()
+        local w = refs.table and refs.table.Instance
+        expect(w, "no table")
+        local body
+        for _, d in ipairs(w:GetDescendants()) do
+            if d:IsA("ScrollingFrame") then body = d break end
+        end
+        expect(body, "no table body")
+        local header = body.Parent:FindFirstChildWhichIsA("Frame")
+        expect(header, "no table header")
+        if header.AbsoluteSize.Y == 0 then return "skip" end
+        expect(header.AbsolutePosition.Y + header.AbsoluteSize.Y <= body.AbsolutePosition.Y + 1,
+            "first row overlaps the header")
+    end)
+    add("Dialog layout", function()
+        expect(refs.dialog and refs.dialog.Show, "no dialog")
+        refs.dialog.Show()
+        task.wait(0.5)
+        local modal = Window.Gui and Window.Gui:FindFirstChild("ConfirmModal")
+        expect(modal, "dialog did not open")
+        local card = modal:FindFirstChildWhichIsA("CanvasGroup")
+        local kids = {}
+        for _, c in ipairs(card and card:GetChildren() or {}) do
+            if c:IsA("GuiObject") then kids[#kids + 1] = c end
+        end
+        table.sort(kids, function(a, b) return a.LayoutOrder < b.LayoutOrder end)
+        local bad
+        for i = 2, #kids do
+            local a, b = kids[i - 1], kids[i]
+            if a.AbsolutePosition.Y + a.AbsoluteSize.Y > b.AbsolutePosition.Y + 1 then
+                bad = ("row %d overlaps row %d"):format(i - 1, i)
+                break
+            end
+        end
+        pcall(function() modal:Destroy() end)
+        expect(#kids >= 3, "dialog rows missing")
+        expect(not bad, bad)
+    end)
 
     add("Window inside screen", function()
         local m = Window.Main
